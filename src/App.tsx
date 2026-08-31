@@ -1,148 +1,196 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import cloudflareLogo from './assets/cloudflare.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useState } from "react";
+import "./App.css";
 
-function App() {
-  const [count, setCount] = useState(0)
-  const [name, setName] = useState('unknown')
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started with Cloudflare</h1>
-          <p>
-            Edit <code>src/App.tsx</code> or <code>worker/index.ts</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <ul style={{ display: 'flex', gap: '1rem', listStyle: 'none', padding: 0 }}>
-          <li>
-            <button
-              className="counter"
-              onClick={() => setCount((count) => count + 1)}
-            >
-              Count is {count}
-            </button>
-          </li>
-          <li>
-          <button
-            className="counter"
-            onClick={() => {
-              fetch('/api/')
-                .then((res) => res.json())
-                .then((data) => setName(data.name))
-            }}
-            aria-label='get name'
-          >
-            Name from API is: {name}
-          </button>
-          </li>
-        </ul>
-
-
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-            <li>
-              <a href="https://workers.cloudflare.com/" target="_blank">
-                <img className="button-icon" src={cloudflareLogo} alt="" />
-                Workers Docs
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+interface EventLog {
+	id: string;
+	ip: string;
+	path: string;
+	method: string;
+	userAgent: string;
+	timestamp: number;
 }
 
-export default App
+interface EventsResponse {
+	events: EventLog[];
+	nextCursor: string | null;
+}
+
+function App() {
+	const [events, setEvents] = useState<EventLog[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [nextCursor, setNextCursor] = useState<string | null>(null);
+
+	const [cursorHistory, setCursorHistory] = useState<(string | null)[]>([
+		null,
+	]);
+	const [pageIndex, setPageIndex] = useState(0);
+
+	const [ipFilter, setIpFilter] = useState("");
+	const [methodFilter, setMethodFilter] = useState("");
+	const [pathFilter, setPathFilter] = useState("");
+
+	const [fromFilter, setFromFilter] = useState("");
+	const [toFilter, setToFilter] = useState("");
+
+	async function loadEvents(cursor?: string, goingForward = false) {
+		setLoading(true);
+
+		const params = new URLSearchParams();
+
+		params.set("limit", "5");
+
+		if (cursor) params.set("cursor", cursor);
+		if (ipFilter) params.set("ip", ipFilter);
+		if (methodFilter) params.set("method", methodFilter);
+		if (pathFilter) params.set("path", pathFilter);
+		if (fromFilter) {
+			const fromTimestamp = Math.floor(
+				new Date(fromFilter).getTime() / 1000,
+			);
+
+			params.set("from", String(fromTimestamp));
+		}
+
+		if (toFilter) {
+			const toTimestamp = Math.floor(new Date(toFilter).getTime() / 1000);
+
+			params.set("to", String(toTimestamp));
+		}
+
+		if (
+	fromFilter &&
+	toFilter &&
+	new Date(fromFilter) > new Date(toFilter)
+) {
+	alert("'From' must be earlier than 'To'");
+	return;
+}
+
+		const response = await fetch(`/api/events?${params.toString()}`);
+
+		const data: EventsResponse = await response.json();
+
+		setEvents(data.events);
+		setNextCursor(data.nextCursor);
+
+		if (goingForward) {
+			setCursorHistory((history) => [...history, cursor ?? null]);
+			setPageIndex((index) => index + 1);
+		}
+
+		setLoading(false);
+	}
+	useEffect(() => {
+		loadEvents();
+	}, []);
+
+	if (loading) {
+		return <p>Loading events...</p>;
+	}
+
+	return (
+		<div>
+			<h1>EdgeShield Dashboard</h1>
+			<div>
+				<input
+					type="text"
+					placeholder="IP address"
+					value={ipFilter}
+					onChange={(e) => setIpFilter(e.target.value)}
+				/>
+
+				<select
+					value={methodFilter}
+					onChange={(e) => setMethodFilter(e.target.value)}
+				>
+					<option value="">All methods</option>
+					<option value="GET">GET</option>
+					<option value="POST">POST</option>
+					<option value="PUT">PUT</option>
+					<option value="PATCH">PATCH</option>
+					<option value="DELETE">DELETE</option>
+				</select>
+
+				<input
+					type="text"
+					placeholder="Path"
+					value={pathFilter}
+					onChange={(e) => setPathFilter(e.target.value)}
+				/>
+
+				<input
+					type="datetime-local"
+					value={fromFilter}
+					onChange={(e) => setFromFilter(e.target.value)}
+				/>
+
+				<input
+					type="datetime-local"
+					value={toFilter}
+					onChange={(e) => setToFilter(e.target.value)}
+				/>
+
+				<button
+					onClick={() => {
+						setCursorHistory([null]);
+						setPageIndex(0);
+						loadEvents();
+					}}
+				>
+					Apply Filters
+				</button>
+			</div>
+
+			<table>
+				<thead>
+					<tr>
+						<th>Method</th>
+						<th>Path</th>
+						<th>IP Address</th>
+						<th>User Agent</th>
+						<th>Timestamp</th>
+					</tr>
+				</thead>
+
+				<tbody>
+					{events.map((event) => (
+						<tr key={event.id}>
+							<td>{event.method}</td>
+							<td>{event.path}</td>
+							<td>{event.ip}</td>
+							<td>{event.userAgent}</td>
+							<td>
+								{new Date(
+									event.timestamp * 1000,
+								).toLocaleString()}
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+
+			{pageIndex > 0 && (
+				<button
+					onClick={() => {
+						const previousCursor = cursorHistory[pageIndex - 1];
+
+						loadEvents(previousCursor ?? undefined);
+
+						setPageIndex((index) => index - 1);
+						setCursorHistory((history) => history.slice(0, -1));
+					}}
+				>
+					Previous
+				</button>
+			)}
+
+			{nextCursor && (
+				<button onClick={() => loadEvents(nextCursor, true)}>
+					Next
+				</button>
+			)}
+		</div>
+	);
+}
+
+export default App;

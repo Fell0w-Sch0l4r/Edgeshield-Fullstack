@@ -5,15 +5,43 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "edgeshield-fullstack",
-	"main": "worker/index.ts",
-	"compatibility_date": "2026-08-25",
+	"main": "./api/index.ts",
+	"compatibility_date": "2026-08-23",
 	"assets": {
-		"not_found_handling": "single-page-application"
+		"not_found_handling": "single-page-application",
+		"directory": "./dist/client",
 	},
+	"ai": {
+		"binding": "AI",
+		"remote": true
+	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "EVENT_STORE",
+				"class_name": "EventStore",
+			},
+			{
+				"name": "RATE_LIMITER",
+				"class_name": "RateLimiter",
+			},
+		],
+	},
+
 	"observability": {
-		"enabled": true
+		"enabled": true,
 	},
-	"upload_source_maps": true
+	"upload_source_maps": true,
+	 "exports": {
+          "EventStore": {
+            "type": "durable-object",
+            "storage": "sqlite"
+          },
+          "RateLimiter": {
+            "type": "durable-object",
+            "storage": "sqlite"
+          }
+        }
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
