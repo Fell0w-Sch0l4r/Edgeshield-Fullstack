@@ -401,7 +401,7 @@ This runs the build and then deploys with Wrangler.
 ### Example: suspicious request
 
 ```bash
-curl -X POST http://localhost:5173/api/events \
+curl -X POST https://edgeshield-fullstack.angelcagiza.workers.dev/api/events \
   -H "Content-Type: application/json" \
   -d '{
     "ip": "198.51.100.22",
@@ -416,7 +416,7 @@ Result: likely rejected due to suspicious path, suspicious user agent, and dange
 ### Example: normal traffic
 
 ```bash
-curl -X POST http://localhost:5173/api/events \
+curl -X POST https://edgeshield-fullstack.angelcagiza.workers.dev/api/events \
   -H "Content-Type: application/json" \
   -d '{
     "ip": "198.51.100.23",
@@ -447,15 +447,6 @@ The project is intentionally pragmatic: it does not implement a full authenticat
 - The project uses a single global event store and a single shared rate limiter key per IP. This is suitable for development and a small deployment but should be scaled according to traffic requirements.
 - The current code is best understood as a security telemetry prototype or a learning project for edge-based threat analysis.
 - Some code comments and naming are intentionally simple and educational rather than production-optimized enterprise code.
-
-## Recommended next improvements
-
-- add authentication to the event ingestion API,
-- persist richer metadata such as headers, status codes, and geographic origin,
-- add a real admin panel with charts and threat summaries,
-- implement a true user/session model instead of raw IP-based heuristics,
-- add abuse scoring persistence and historical trend analysis,
-- add unit tests for risk scoring, pagination, and rate-limiter behavior.
 
 ## Summary
 
